@@ -463,10 +463,10 @@ if not df_res.empty:
 
   with col_geo:
     st.subheader(f"🗺️ Geographic Hotspot Map ({city} Wards / Zones)")
-    geo_agg = (
-        df_res.groupby(list(("Geographic_Place", "Latitude", "Longitude")))
-        .size()
-        .reset_index(name="Alert_Count")
+    city_center = (
+        dict(lat=13.0827, lon=80.2707)
+        if city == "Chennai"
+        else dict(lat=19.0760, lon=72.8777)
     )
     fig_map = px.scatter_map(
         geo_agg,
@@ -476,10 +476,12 @@ if not df_res.empty:
         color="Alert_Count",
         hover_name="Geographic_Place",
         color_continuous_scale="YlOrRd",
-        size_max=28,
+        size_max=32,
         zoom=10,
+        center=city_center,
         map_style="carto-positron",
     )
+      
     fig_map.update_layout(margin=dict(l=0, r=0, t=0, b=0), height=380)
     st.plotly_chart(fig_map, width="stretch")
 
