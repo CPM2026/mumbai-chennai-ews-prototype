@@ -110,6 +110,19 @@ with col_x:
         st.write("Municipal advisory stream ready.")
 
 st.divider()
+st.subheader("🤖 4-Family Model Benchmark (Statistical vs. Tabular ML vs. LSTM vs. Glass-Box EBM)")
+try:
+    bench_df = pd.read_csv("data/model_benchmark.csv")
+    col_b1, col_b2 = st.columns((1.2, 1))
+    with col_b1:
+        st.dataframe(bench_df, width="stretch", hide_index=True)
+    with col_b2:
+        fig_b = px.bar(bench_df, x="Model", y=list(("Mumbai Test R2", "Chennai Val R2")),
+                       barmode="group", labels={"value": "R² Accuracy", "variable": "Validation City"})
+        st.plotly_chart(fig_b, width="stretch")
+except Exception:
+    st.info("Upload data/model_benchmark.csv to display the 4-model comparison.")
+
 
 # ==============================================================================
 # SECTION 3: BILINGUAL EVENT-BASED SURVEILLANCE (ENGLISH + MARATHI / TAMIL)
