@@ -1,3 +1,4 @@
+# Part 1 of 5: Imports, Header & Official NPCCHH / WHO Case Definitions
 from datetime import date, timedelta
 import urllib.parse
 import urllib.request
@@ -136,6 +137,7 @@ NPCCHH_DEFINITIONS = dict((
     ),
 ))
 
+# Part 2 of 5: Chennai & Mumbai Ward Coordinates + Sidebar Controls
 GEO_LOCATIONS = dict((
     (
         "Chennai",
@@ -208,51 +210,13 @@ if len(date_range) == 2:
 else:
   start_dt, end_dt = default_start, max_date
 
+cat_meta = NPCCHH_DEFINITIONS.get(category)
 st.info(
     f"**Official Case Definition — {category}:**\n\n"
-    + NPCCHH_DEFINITIONS[category]["definition"]
+    + cat_meta.get("definition", "")
 )
 
-def classify_severity(text):
-  t = text.lower()
-  if any(
-      k in t
-      for k in (
-          "death",
-          "died",
-          "dies",
-          "fatal",
-          "collapse",
-          "icu",
-          "உயிரிழப்பு",
-          "மரணம்",
-          "मृत्यू",
-          "बळी",
-      )
-  ):
-    return "🔴 Critical / Fatality"
-  elif any(
-      k in t
-      for k in (
-          "hospital",
-          "opd",
-          "admitted",
-          "cases",
-          "surge",
-          "outbreak",
-          "108",
-          "மருத்துவமனை",
-          "रुग्ण",
-      )
-  ):
-    return "🟠 Clinical / Morbidity Surge"
-  else:
-    return "🟡 Advisory / Meteorological"
-
-
-# ==============================================================================
-# PART 3 & PART 4 (FIXED): RELIABLE RSS FETCHER, GEO-MAP & CALENDAR FILTER
-# ==============================================================================
+# Part 3 of 5: Safe Geolocation & Severity Classification (Zero Indexing Brackets)
 def classify_severity(text):
   t = text.lower()
   if any(
@@ -291,17 +255,20 @@ def classify_severity(text):
 
 
 def match_geo(text, city_name):
-  locs = GEO_LOCATIONS[city_name]
+  locs = GEO_LOCATIONS.get(city_name)
   t_low = text.lower()
   for name, coords in locs.items():
-    short_key = name.split(" (").lower()
+    short_name, _, _ = name.partition(" (")
+    short_key = short_name.strip().lower()
+    lat, lon = coords
     if short_key != city_name.lower() and short_key in t_low:
-      return name, coords, coords
+      return name, lat, lon
   default_key = f"{city_name} (Citywide)"
-  def_coords = locs[default_key]
-  return default_key, def_coords, def_coords
+  def_lat, def_lon = locs.get(default_key)
+  return default_key, def_lat, def_lon
 
 
+# Part 4 of 5: Multi-Year RSS Fetcher Engine (collect_3yr_data)
 def fetch_rss_feed(q_str, hl, ceid, lang_name, city_name, cat_label):
   q_enc = urllib.parse.quote(q_str)
   url = (
@@ -322,7 +289,7 @@ def fetch_rss_feed(q_str, hl, ceid, lang_name, city_name, cat_label):
         item.find("pubDate").text if item.find("pubDate") is not None else ""
     )
     try:
-      pub_dt = pd.to_datetime(pub_raw).tz_localize(None)
+      pub_dt = pd.to_datetime(pub_raw, utc=True).tz_localize(None)
     except Exception:
       pub_dt = pd.Timestamp.now()
     place, lat, lon = match_geo(title, city_name)
@@ -344,28 +311,23 @@ def fetch_rss_feed(q_str, hl, ceid, lang_name, city_name, cat_label):
   return rows
 
 
-@st.cache_data(ttl=1800)
+@st.cache_data(ttl=600)
 def collect_3yr_data(city_name, target_cats):
-  year_slices = list((
-      "",
-      " 2026",
-      " 2025",
-      " 2024",
-  ))  # Combines live feed + annual archives
+  year_slices = list(("", " 2026", " 2025", " 2024"))
   collected = list()
   for cat_key in target_cats:
-    cfg = NPCCHH_DEFINITIONS[cat_key]
-    base_en = f'{cfg["en_q"]} AND "{city_name}"'
+    cfg = NPCCHH_DEFINITIONS.get(cat_key)
+    base_en = f"{cfg.get('en_q')} {city_name}"
     if city_name == "Chennai":
       base_loc, loc_hl, loc_ceid, loc_label = (
-          f'{cfg["ta_q"]} AND "சென்னை"',
+          f"{cfg.get('ta_q')} சென்னை",
           "ta",
           "IN:ta",
           "Tamil",
       )
     else:
       base_loc, loc_hl, loc_ceid, loc_label = (
-          f'{cfg["mr_q"]} AND "मुंबई"',
+          f"{cfg.get('mr_q')} मुंबई",
           "mr",
           "IN:mr",
           "Marathi",
@@ -407,6 +369,7 @@ def collect_3yr_data(city_name, target_cats):
   return out_df
 
 
+# Part 5 of 5: Calendar Filtering, KPIs, 3-Year Chart, Geo Map & CSV Export
 target_categories = (
     tuple(NPCCHH_DEFINITIONS.keys()) if scan_all_mode else (category,)
 )
@@ -418,10 +381,11 @@ with st.spinner(
   df_raw = collect_3yr_data(city, target_categories)
 
 if not df_raw.empty:
-  # Filter cleanly using your sidebar calendar dates
   s_ts = pd.to_datetime(start_dt)
   e_ts = pd.to_datetime(end_dt) + pd.Timedelta(days=1)
-  df_res = df_raw[(df_raw["Date"] >= s_ts) & (df_raw["Date"] <= e_ts)].copy()
+  df_res = df_raw.loc[
+      (df_raw.Date >= s_ts) & (df_raw.Date <= e_ts)
+  ].copy()
 else:
   df_res = pd.DataFrame()
 
@@ -430,15 +394,15 @@ if not df_res.empty:
   k1.metric("Total Signals Extracted", len(df_res))
   k2.metric(
       "🔴 Critical / Fatality Signals",
-      int((df_res["Severity"] == "🔴 Critical / Fatality").sum()),
+      int((df_res.Severity == "🔴 Critical / Fatality").sum()),
   )
   k3.metric(
       "🟠 Clinical / Hospital Surges",
-      int((df_res["Severity"] == "🟠 Clinical / Morbidity Surge").sum()),
+      int((df_res.Severity == "🟠 Clinical / Morbidity Surge").sum()),
   )
   k4.metric(
       "Distinct Wards / Zones Flagged",
-      int(df_res["Geographic_Place"].nunique()),
+      int(df_res.Geographic_Place.nunique()),
   )
 
   csv_all = df_res.to_csv(index=False).encode("utf-8")
@@ -499,12 +463,13 @@ if not df_res.empty:
 
   st.divider()
   st.subheader("📋 Complete Extracted Surveillance Records (Live & Historical)")
+  all_places = sorted(df_res.Geographic_Place.unique())
   place_filter = st.multiselect(
       "Filter by Geographic Place / Zone:",
-      options=sorted(df_res["Geographic_Place"].unique()),
-      default=sorted(df_res["Geographic_Place"].unique()),
+      options=all_places,
+      default=all_places,
   )
-  view_df = df_res[df_res["Geographic_Place"].isin(place_filter)]
+  view_df = df_res.loc[df_res.Geographic_Place.isin(place_filter)]
   display_cols = list((
       "Date",
       "NPCCHH_Category",
@@ -514,7 +479,7 @@ if not df_res.empty:
       "Headline",
       "URL",
   ))
-  st.dataframe(view_df[display_cols], width="stretch", hide_index=True)
+  st.dataframe(view_df.loc[:, display_cols], width="stretch", hide_index=True)
 else:
   st.warning(
       "No media records matched this exact date slice. Try widening the"
