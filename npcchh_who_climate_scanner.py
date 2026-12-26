@@ -250,22 +250,60 @@ def classify_severity(text):
     return "🟡 Advisory / Meteorological"
 
 
+# ==============================================================================
+# PART 3 & PART 4 (FIXED): RELIABLE RSS FETCHER, GEO-MAP & CALENDAR FILTER
+# ==============================================================================
+def classify_severity(text):
+  t = text.lower()
+  if any(
+      k in t
+      for k in (
+          "death",
+          "died",
+          "dies",
+          "fatal",
+          "collapse",
+          "icu",
+          "உயிரிழப்பு",
+          "மரணம்",
+          "मृत्यू",
+          "बळी",
+      )
+  ):
+    return "🔴 Critical / Fatality"
+  elif any(
+      k in t
+      for k in (
+          "hospital",
+          "opd",
+          "admitted",
+          "cases",
+          "surge",
+          "outbreak",
+          "108",
+          "மருத்துவமனை",
+          "रुग्ण",
+      )
+  ):
+    return "🟠 Clinical / Morbidity Surge"
+  else:
+    return "🟡 Advisory / Meteorological"
+
+
 def match_geo(text, city_name):
   locs = GEO_LOCATIONS[city_name]
+  t_low = text.lower()
   for name, coords in locs.items():
     short_key = name.split(" (").lower()
-    if short_key != city_name.lower() and short_key in text.lower():
+    if short_key != city_name.lower() and short_key in t_low:
       return name, coords, coords
   default_key = f"{city_name} (Citywide)"
   def_coords = locs[default_key]
   return default_key, def_coords, def_coords
 
 
-def fetch_rss_slice(
-    q_str, d_after, d_before, hl, ceid, lang_name, city_name, cat_label
-):
-  full_q = f"{q_str} after:{d_after} before:{d_before}"
-  q_enc = urllib.parse.quote(full_q)
+def fetch_rss_feed(q_str, hl, ceid, lang_name, city_name, cat_label):
+  q_enc = urllib.parse.quote(q_str)
   url = (
       "https://"
       + "news.google."
@@ -274,7 +312,7 @@ def fetch_rss_slice(
   req = urllib.request.Request(
       url, headers=dict((("User-Agent", "Mozilla/5.0"),))
   )
-  xml_bytes = urllib.request.urlopen(req, timeout=10).read()
+  xml_bytes = urllib.request.urlopen(req, timeout=12).read()
   root = ET.fromstring(xml_bytes)
   rows = list()
   for item in root.findall(".//item"):
@@ -286,15 +324,12 @@ def fetch_rss_slice(
     try:
       pub_dt = pd.to_datetime(pub_raw).tz_localize(None)
     except Exception:
-      pub_dt = pd.NaT
+      pub_dt = pd.Timestamp.now()
     place, lat, lon = match_geo(title, city_name)
     rows.append(
         dict((
             ("Date", pub_dt),
-            (
-                "Year_Month",
-                pub_dt.strftime("%Y-%m") if pd.notna(pub_dt) else "Unknown",
-            ),
+            ("Year_Month", pub_dt.strftime("%Y-%m")),
             ("City", city_name),
             ("NPCCHH_Category", cat_label),
             ("Language", lang_name),
@@ -310,40 +345,37 @@ def fetch_rss_slice(
 
 
 @st.cache_data(ttl=1800)
-def collect_3yr_data(city_name, target_cats, s_date, e_date):
-  slices = list()
-  cur = s_date
-  while cur < e_date:
-    nxt = min(e_date + timedelta(days=1), cur + timedelta(days=180))
-    slices.append((cur.strftime("%Y-%m-%d"), nxt.strftime("%Y-%m-%d")))
-    cur = nxt
-
+def collect_3yr_data(city_name, target_cats):
+  year_slices = list((
+      "",
+      " 2026",
+      " 2025",
+      " 2024",
+  ))  # Combines live feed + annual archives
   collected = list()
   for cat_key in target_cats:
     cfg = NPCCHH_DEFINITIONS[cat_key]
-    en_query = f'{cfg["en_q"]} AND "{city_name}"'
+    base_en = f'{cfg["en_q"]} AND "{city_name}"'
     if city_name == "Chennai":
-      loc_query, loc_hl, loc_ceid, loc_label = (
+      base_loc, loc_hl, loc_ceid, loc_label = (
           f'{cfg["ta_q"]} AND "சென்னை"',
           "ta",
           "IN:ta",
           "Tamil",
       )
     else:
-      loc_query, loc_hl, loc_ceid, loc_label = (
+      base_loc, loc_hl, loc_ceid, loc_label = (
           f'{cfg["mr_q"]} AND "मुंबई"',
           "mr",
           "IN:mr",
           "Marathi",
       )
 
-    for d1, d2 in slices:
+    for yr_tag in year_slices:
       try:
         collected.extend(
-            fetch_rss_slice(
-                en_query,
-                d1,
-                d2,
+            fetch_rss_feed(
+                base_en + yr_tag,
                 "en-IN",
                 "IN:en",
                 "English",
@@ -355,10 +387,8 @@ def collect_3yr_data(city_name, target_cats, s_date, e_date):
         pass
       try:
         collected.extend(
-            fetch_rss_slice(
-                loc_query,
-                d1,
-                d2,
+            fetch_rss_feed(
+                base_loc + yr_tag,
                 loc_hl,
                 loc_ceid,
                 loc_label,
@@ -376,6 +406,7 @@ def collect_3yr_data(city_name, target_cats, s_date, e_date):
     ).sort_values("Date", ascending=False)
   return out_df
 
+
 target_categories = (
     tuple(NPCCHH_DEFINITIONS.keys()) if scan_all_mode else (category,)
 )
@@ -384,7 +415,15 @@ with st.spinner(
     f"Scanning 3-year & live bilingual archives for {city} ({start_dt} to"
     f" {end_dt})..."
 ):
-  df_res = collect_3yr_data(city, target_categories, start_dt, end_dt)
+  df_raw = collect_3yr_data(city, target_categories)
+
+if not df_raw.empty:
+  # Filter cleanly using your sidebar calendar dates
+  s_ts = pd.to_datetime(start_dt)
+  e_ts = pd.to_datetime(end_dt) + pd.Timedelta(days=1)
+  df_res = df_raw[(df_raw["Date"] >= s_ts) & (df_raw["Date"] <= e_ts)].copy()
+else:
+  df_res = pd.DataFrame()
 
 if not df_res.empty:
   k1, k2, k3, k4 = st.columns(4)
@@ -420,23 +459,21 @@ if not df_res.empty:
     st.subheader(f"📈 3-Year Temporal Trend ({start_dt} to {end_dt})")
     group_col = "NPCCHH_Category" if scan_all_mode else "Severity"
     trend_df = (
-        df_res[df_res["Year_Month"] != "Unknown"]
-        .groupby(list(("Year_Month", group_col)))
+        df_res.groupby(list(("Year_Month", group_col)))
         .size()
         .reset_index(name="Signal_Count")
     )
-    if not trend_df.empty:
-      fig_t = px.bar(
-          trend_df,
-          x="Year_Month",
-          y="Signal_Count",
-          color=group_col,
-          labels=dict(
-              (("Year_Month", "Month"), ("Signal_Count", "Media Signals"))
-          ),
-      )
-      fig_t.update_xaxes(tickangle=-35)
-      st.plotly_chart(fig_t, width="stretch")
+    fig_t = px.bar(
+        trend_df,
+        x="Year_Month",
+        y="Signal_Count",
+        color=group_col,
+        labels=dict(
+            (("Year_Month", "Month"), ("Signal_Count", "Media Signals"))
+        ),
+    )
+    fig_t.update_xaxes(tickangle=-35)
+    st.plotly_chart(fig_t, width="stretch")
 
   with col_geo:
     st.subheader(f"🗺️ Geographic Hotspot Map ({city} Wards / Zones)")
@@ -480,6 +517,7 @@ if not df_res.empty:
   st.dataframe(view_df[display_cols], width="stretch", hide_index=True)
 else:
   st.warning(
-      "No media records returned for this specific date slice. Try widening"
-      " the calendar range in the left sidebar."
+      "No media records matched this exact date slice. Try widening the"
+      " calendar range in the left sidebar."
   )
+
