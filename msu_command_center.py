@@ -151,7 +151,7 @@ k5.metric("3-Yr Budget Savings", f"₹ {int(sub.net_savings_inr.sum()):,}")
 
 
 # Part 2 of 3: Ward Action-Map, Logistics Indent Calculator & Private Reporting Completeness
-tab1, tab2, tab3, tab4, tab5, tab 6 = st.tabs(
+tab1, tab2, tab3, tab4, tab5, tab6 = st.tabs(
     tuple((
         "🗺️ 1. Ward Action-Map & Logistics Indent",
         "🏥 2. Private Lab Reporting Gap Audit",
