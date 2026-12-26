@@ -283,16 +283,36 @@ def fetch_rss_feed(q_str, hl, ceid, lang_name, city_name, cat_label):
   root = ET.fromstring(xml_bytes)
   rows = list()
   for item in root.findall(".//item"):
-    title = item.find("title").text if item.find("title") is not None else ""
+    raw_title = (
+        item.find("title").text if item.find("title") is not None else ""
+    )
     link = item.find("link").text if item.find("link") is not None else ""
     pub_raw = (
         item.find("pubDate").text if item.find("pubDate") is not None else ""
     )
+    src_tag = item.find("source")
+
+    # Separate clean Headline from Source name
+    if " - " in raw_title:
+      clean_title, _, parsed_src = raw_title.rpartition(" - ")
+    else:
+      clean_title, parsed_src = raw_title, "News Outlet"
+    source_name = (
+        src_tag.text
+        if (src_tag is not None and src_tag.text)
+        else parsed_src
+    )
+
     try:
       pub_dt = pd.to_datetime(pub_raw, utc=True).tz_localize(None)
     except Exception:
       pub_dt = pd.Timestamp.now()
-    place, lat, lon = match_geo(title, city_name)
+    place, lat, lon = match_geo(clean_title, city_name)
+
+    # Combine URL + '#' + Headline so LinkColumn renders Headline text as a clickable link
+    safe_label = clean_title.replace("#", " ")
+    clickable_link = f"{link}#{safe_label}"
+
     rows.append(
         dict((
             ("Date", pub_dt),
@@ -300,11 +320,13 @@ def fetch_rss_feed(q_str, hl, ceid, lang_name, city_name, cat_label):
             ("City", city_name),
             ("NPCCHH_Category", cat_label),
             ("Language", lang_name),
-            ("Severity", classify_severity(title)),
+            ("Severity", classify_severity(clean_title)),
             ("Geographic_Place", place),
             ("Latitude", lat),
             ("Longitude", lon),
-            ("Headline", title),
+            ("Headline", clean_title),
+            ("Clickable_Headline", clickable_link),
+            ("Source", source_name),
             ("URL", link),
         ))
     )
@@ -479,10 +501,37 @@ if not df_res.empty:
       "Headline",
       "URL",
   ))
-  st.dataframe(view_df.loc[:, display_cols], width="stretch", hide_index=True)
-else:
-  st.warning(
-      "No media records matched this exact date slice. Try widening the"
-      " calendar range in the left sidebar."
+  st.divider()
+  st.subheader("📋 Complete Extracted Surveillance Records (Live & Historical)")
+  all_places = sorted(df_res.Geographic_Place.unique())
+  place_filter = st.multiselect(
+      "Filter by Geographic Place / Zone:",
+      options=all_places,
+      default=all_places,
   )
+  view_df = df_res.loc[df_res.Geographic_Place.isin(place_filter)]
 
+  display_cols = list((
+      "Date",
+      "NPCCHH_Category",
+      "Language",
+      "Severity",
+      "Geographic_Place",
+      "Clickable_Headline",
+      "Source",
+  ))
+  st.dataframe(
+      view_df.loc[:, display_cols],
+      width="stretch",
+      hide_index=True,
+      column_config=dict((
+          (
+              "Clickable_Headline",
+              st.column_config.LinkColumn(
+                  "Headline (Click to Open)",
+                  display_text=r"https?://[^#]+#(.*)",
+              ),
+          ),
+          ("Source", st.column_config.TextColumn("Source")),
+      )),
+  )
