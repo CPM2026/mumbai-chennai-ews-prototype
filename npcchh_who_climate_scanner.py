@@ -446,7 +446,7 @@ if not df_res.empty:
         .size()
         .reset_index(name="Alert_Count")
     )
-    fig_map = px.scatter_mapbox(
+    fig_map = px.scatter_map(
         geo_agg,
         lat="Latitude",
         lon="Longitude",
@@ -456,7 +456,7 @@ if not df_res.empty:
         color_continuous_scale="YlOrRd",
         size_max=28,
         zoom=10,
-        mapbox_style="carto-positron",
+        map_style="carto-positron",
     )
     fig_map.update_layout(margin=dict(l=0, r=0, t=0, b=0), height=380)
     st.plotly_chart(fig_map, width="stretch")
