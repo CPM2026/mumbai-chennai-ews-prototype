@@ -164,9 +164,6 @@ tab1, tab2, tab3, tab4, tab5 = st.tabs(
 # ==============================================================================
 # TAB 1 & FEATURE 2: FLOATING ACTION CARD & RESOURCE LOGISTICS CALCULATOR
 # ==============================================================================
-wastewater_alert = st.sidebar.checkbox(
-    "Include Wastewater Pathogen Signal (NCDC Sec. 4)", value=True
-)
 
 with tab1:
   col_left, col_right = st.columns((1.3, 1))
