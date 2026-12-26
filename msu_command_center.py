@@ -109,7 +109,30 @@ st.info(
 )
 
 # Load Forecasting & Equity Data
-df = pd.read_csv("data/predictions_dashboard.csv")
+st.info(
+    f"**📡 Live Environmental Telemetry ({city} — Updated"
+    ...
+)
+
+# === PASTE THE NEW BLOCK HERE (REPLACING THE OLD df = pd.read_csv(...) LINE) ===
+st.sidebar.divider()
+st.sidebar.subheader("📂 Plug-and-Play Real Data Swap")
+uploaded_csv = st.sidebar.file_uploader(
+    "Upload Real BMC/GCC Weekly CSV (Optional):", type=list(("csv",))
+)
+wastewater_alert = st.sidebar.checkbox(
+    "Include Wastewater Pathogen Signal (NCDC Sec. 4)", value=True
+)
+
+if uploaded_csv is not None:
+    df = pd.read_csv(uploaded_csv)
+    st.sidebar.success("Live municipal CSV loaded!")
+else:
+    df = pd.read_csv("data/predictions_dashboard.csv")
+# ==============================================================================
+
+sub = df.loc[df.city == city].copy()
+
 sub = df.loc[df.city == city].copy()
 sub["EWRS_dynamic"] = (sub.outbreak_prob * (1 + lambda_wt * sub.SVI)).clip(0, 1)
 sub["reporting_completeness_pct"] = (
