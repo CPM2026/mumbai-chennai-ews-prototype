@@ -151,20 +151,36 @@ with tab1:
   col_left, col_right = st.columns((1.3, 1))
   with col_left:
     st.subheader(
-        f"Equity-Weighted Outbreak Risk Ranking ({city} — Week of {latest_wk})"
+        f"🗺️ Geospatial Outbreak & Vulnerability Map ({city} — {latest_wk})"
     )
-    fig_bar = px.bar(
-        snap.head(12),
-        x="EWRS_dynamic",
-        y="ward_id",
-        orientation="h",
+    city_lat, city_lon = (
+        (13.0827, 80.2707) if city == "Chennai" else (19.0760, 72.8777)
+    )
+    rng = np.random.default_rng(42)
+    map_df = snap.copy()
+    map_df["lat"] = city_lat + rng.uniform(-0.11, 0.11, size=len(map_df))
+    map_df["lon"] = city_lon + rng.uniform(-0.08, 0.08, size=len(map_df))
+    if wastewater_alert:
+      map_df["EWRS_dynamic"] = (map_df["EWRS_dynamic"] * 1.08).clip(0, 1)
+
+    fig_gis = px.scatter_map(
+        map_df,
+        lat="lat",
+        lon="lon",
+        size="pred_cases",
         color="EWRS_dynamic",
-        color_continuous_scale="RdYlGn_r",
-        labels=dict(
-            (("EWRS_dynamic", "Equity Risk Score (EWRS)"), ("ward_id", "Ward / Zone"))
+        hover_name="ward_id",
+        hover_data=dict(
+            (("pred_cases", True), ("SVI", True), ("EWRS_dynamic", ":.2f"))
         ),
+        color_continuous_scale="RdYlGn_r",
+        size_max=28,
+        zoom=10,
+        center=dict(lat=city_lat, lon=city_lon),
+        map_style="carto-positron",
     )
-    st.plotly_chart(fig_bar, width="stretch")
+    fig_gis.update_layout(margin=dict(l=0, r=0, t=0, b=0), height=420)
+    st.plotly_chart(fig_gis, width="stretch")
 
   with col_right:
     st.subheader("📦 Ward Logistics & Inventory Indent Calculator")
