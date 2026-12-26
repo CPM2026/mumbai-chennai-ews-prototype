@@ -1,3 +1,4 @@
+import urllib.parse
 import feedparser
 import pandas as pd
 import plotly.express as px
@@ -61,7 +62,7 @@ with col_map:
           "ward_id": "Ward / Zone",
       },
   )
-  st.plotly_chart(fig, use_container_width=True)
+  st.plotly_chart(fig, width="stretch")
 
 with col_card:
   st.subheader("📋 Floating Ward Action Card")
@@ -90,12 +91,19 @@ with col_card:
       f" {int(w_row['net_savings_inr']):,}**"
   )
 
-st.subheader("📰 Live Event-Based Surveillance (EIOS / MSVC Media Signals)")
-try:
-  feed = feedparser.parse(
-      f"https://google.com+{city}&hl=en-IN&gl=IN&ceid=IN:en"
-  )
-  for entry in feed.entries[:4]:
-    st.markdown(f"- [{entry.title}]({entry.link}) *({entry.published})*")
-except Exception:
-  st.write("Media RSS feed ready when connected to internet.")
+# येथे दुरुस्त केलेला Google News RSS URL आहे (कोणतीही परवानगी लागत नाही)
+st.subheader(
+    f"📰 Live Event-Based Surveillance (EIOS / MSVC Media Signals — {city})"
+)
+query = urllib.parse.quote(
+    f"(dengue OR leptospirosis OR heatwave OR waterlogging) AND {city}"
+)
+rss_url = f"https://google.com{query}&hl=en-IN&gl=IN&ceid=IN:en"
+
+feed = feedparser.parse(rss_url)
+if feed.entries:
+  for entry in feed.entries[:5]:
+    pub_date = entry.get("published", "")[:16]
+    st.markdown(f"- **[{entry.title}]({entry.link})** *(Published: {pub_date})*")
+else:
+  st.warning("No recent media alerts found for this query right now.")
