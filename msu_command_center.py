@@ -170,7 +170,7 @@ with tab1:
     sel_ward = st.selectbox(
         "Select Ward / Zone for Supply Dispatch:", snap.ward_id.tolist()
     )
-    w_row = snap.loc[snap.ward_id == sel_ward].iloc.to_dict()
+    w_row = next(snap.loc[snap.ward_id == sel_ward].itertuples())._asdict()
 
     pred_c = int(w_row.get("pred_cases", 10))
     ewrs_v = round(w_row.get("EWRS_dynamic", 0.5), 2)
