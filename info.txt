@@ -1,0 +1,9 @@
+# 1. Clone your repository onto the institutional server
+git clone https://github.com<your-username>/mumbai-chennai-ews-prototype.git
+cd mumbai-chennai-ews-prototype
+
+# 2. Build and launch the Streamlit Command Center + PostGIS database
+docker compose up -d --build
+
+# 3. Verify both containers are healthy
+docker compose ps
