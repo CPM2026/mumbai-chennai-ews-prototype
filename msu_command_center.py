@@ -151,13 +151,14 @@ k5.metric("3-Yr Budget Savings", f"₹ {int(sub.net_savings_inr.sum()):,}")
 
 
 # Part 2 of 3: Ward Action-Map, Logistics Indent Calculator & Private Reporting Completeness
-tab1, tab2, tab3, tab4, tab5 = st.tabs(
+tab1, tab2, tab3, tab4, tab5, tab 6 = st.tabs(
     tuple((
         "🗺️ 1. Ward Action-Map & Logistics Indent",
         "🏥 2. Private Lab Reporting Gap Audit",
         "🚨 3. IHIP Signal Triage (Live Media)",
         "📄 4. One-Click Monday SitRep Generator",
         "📊 5. NCDC 34-Point MSU Benchmark",
+        "📚 6. Knowledge Management & SOP Hub",
     ))
 )
 
@@ -592,3 +593,119 @@ with tab5:
   b2.metric("Official NCDC Compliance Tier", tier_status)
   b3.metric("AI Dashboard Lift (Data Use + EWS)", "+8 Points Guaranteed")
 
+
+# ==============================================================================
+# TAB 6: PUBLIC HEALTH KNOWLEDGE MANAGEMENT (KM) & SOP REPOSITORY (NCDC SEC. 11)
+# ==============================================================================
+with tab6:
+  st.subheader(
+      f"📚 MSU Knowledge Management, SOPs & After-Action Review Hub ({city})"
+  )
+  st.caption(
+      "Operationalizing NCDC MSU Guidelines Section 11 (Capacity Building &"
+      " Knowledge Sharing) & Inter-City Learning (Mumbai ↔ Chennai)"
+  )
+
+  km_col1, km_col2 = st.columns((1.2, 1))
+
+  with km_col1:
+    st.markdown("### 1. Searchable Field SOP & Case-Definition Library")
+    sop_search = st.text_input(
+        "Search SOPs, Diseases, or Field Actions (e.g., Dengue, Heat, 24h,"
+        " Fogging):",
+        "",
+    )
+    sop_records = list((
+        (
+            "IHIP-SOP-01",
+            "Media & EIOS Alert Verification",
+            "All Alerts",
+            "Epidemiologist must assess media/EIOS signals within 24 hours; RRT"
+            " deployment decision within 48 hours on IHIP (NCDC Sec. 12).",
+        ),
+        (
+            "NPCCHH-HRI-02",
+            "Severe Heatstroke Triage",
+            "Heat Illness",
+            "Core temp >= 40°C + CNS dysfunction: Immediate cold-water"
+            " immersion/ice packs at UPHC before 108 transfer; log in IHIP"
+            " NHRIDS.",
+        ),
+        (
+            "ICMR-AUFI-03",
+            "Monsoon Twin-Hazard (Dengue + Lepto)",
+            "Vector & Water",
+            "Test all AUFI (>=38°C, <=14d) in flood-affected wards for both"
+            " Dengue NS1/IgM and Leptospira IgM; initiate doxycycline"
+            " chemoprophylaxis if flood exposure >48h.",
+        ),
+        (
+            "BMC-GCC-04",
+            "Slum Waterlogging Vector Protocol",
+            "Vector Control",
+            "When Ward EWRS > 0.65 and NDWI > 0.5: Deploy Temephos larviciding"
+            " within 200m radius + ASHA/DBC household container audit within 48h.",
+        ),
+        (
+            "MSU-LAB-05",
+            "Private Lab Silent-Gap Audit",
+            "Surveillance QA",
+            "Issue Form-L / IHIP compliance notice to private nursing homes &"
+            " labs in wards where observed reporting falls below 30% of"
+            " expected burden.",
+        ),
+    ))
+    sop_df = pd.DataFrame(
+        sop_records,
+        columns=list(("SOP_ID", "Protocol Title", "Domain", "Actionable Rule")),
+    )
+    if sop_search:
+      sop_df = sop_df.loc[
+          sop_df.apply(
+              lambda r: sop_search.lower() in str(r.values).lower(), axis=1
+          )
+      ]
+    st.dataframe(sop_df, width="stretch", hide_index=True)
+
+  with km_col2:
+    st.markdown("### 2. Ward After-Action Review (AAR) & Lessons Learned Log")
+    aar_seed = pd.DataFrame(
+        list((
+            (
+                "2025-11",
+                "Chennai (Tondiarpet)",
+                "Dengue + Waterlogging",
+                "Pre-monsoon overhead tank sealing cut larval index by 42% in"
+                " Zone 4 slums.",
+            ),
+            (
+                "2025-07",
+                "Mumbai (Ward M/East)",
+                "Leptospirosis",
+                "Ward-level doxycycline booths at railway subways reduced severe"
+                " Weil's admissions.",
+            ),
+            (
+                "2026-05",
+                "Chennai (Manali)",
+                "Extreme Heat (HRI)",
+                "ORS kiosks at industrial gates + midday shift stagger averted"
+                " heatstroke ICU surge.",
+            ),
+        )),
+        columns=list((
+            "Period",
+            "MSU / Ward",
+            "Hazard",
+            "Institutional Lesson Learned",
+        )),
+    )
+    edited_aar = st.data_editor(
+        aar_seed, num_rows="dynamic", width="stretch", hide_index=True
+    )
+    st.download_button(
+        label="⬇️ Export Institutional Knowledge Playbook (CSV)",
+        data=edited_aar.to_csv(index=False).encode("utf-8"),
+        file_name=f"MSU_Knowledge_Playbook_{city}.csv",
+        mime="text/csv",
+    )
