@@ -108,12 +108,6 @@ st.info(
     f" {env_now.get('pm25')} µg/m³ — {aqi_status})"
 )
 
-# Load Forecasting & Equity Data
-st.info(
-    f"**📡 Live Environmental Telemetry ({city} — Updated"
-    ...
-)
-
 # === PASTE THE NEW BLOCK HERE (REPLACING THE OLD df = pd.read_csv(...) LINE) ===
 st.sidebar.divider()
 st.sidebar.subheader("📂 Plug-and-Play Real Data Swap")
