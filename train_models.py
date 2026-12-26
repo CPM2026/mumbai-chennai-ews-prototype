@@ -11,7 +11,7 @@ import torch.nn as nn
 import xgboost as xgb
 from interpret.glassbox import ExplainableBoostingRegressor
 
-df = pd.read_csv("data/surveillance_master.csv")
+df = pd.read_csv("data/real_hybrid_master.csv")
 df["est_true_dengue"] = (df["obs_dengue"] * (2.8 + 0.8 * df["SVI"])).round()
 df["est_true_lepto"] = (df["obs_lepto"] * (2.5 + 1.0 * df["SVI"])).round()
 df["total_all_hazard"] = (
