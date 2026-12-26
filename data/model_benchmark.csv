@@ -1,0 +1,6 @@
+Model,Model Family,Mumbai Test R2,Mumbai MAE,Chennai Val R2,Chennai MAE
+1. Statistical GLM (Climate-Lag),Statistical Baseline,0.903,14.65,0.851,14.09
+2A. XGBoost Regressor,Tabular Gradient Boosting,0.928,12.99,0.768,18.67
+2B. LightGBM Regressor,Tabular Gradient Boosting,0.927,12.95,0.803,17.06
+3. Deep Learning LSTM,Deep Sequence Model,0.848,18.63,0.499,25.33
+4. Explainable Boosting (EBM),Glass-Box Interpretable,0.926,13.19,0.735,17.35
