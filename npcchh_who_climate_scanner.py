@@ -490,24 +490,7 @@ if not df_res.empty:
       "Filter by Geographic Place / Zone:",
       options=all_places,
       default=all_places,
-  )
-  view_df = df_res.loc[df_res.Geographic_Place.isin(place_filter)]
-  display_cols = list((
-      "Date",
-      "NPCCHH_Category",
-      "Language",
-      "Severity",
-      "Geographic_Place",
-      "Headline",
-      "URL",
-  ))
-  st.divider()
-  st.subheader("📋 Complete Extracted Surveillance Records (Live & Historical)")
-  all_places = sorted(df_res.Geographic_Place.unique())
-  place_filter = st.multiselect(
-      "Filter by Geographic Place / Zone:",
-      options=all_places,
-      default=all_places,
+      key="geo_place_filter_unique",
   )
   view_df = df_res.loc[df_res.Geographic_Place.isin(place_filter)]
 
@@ -534,4 +517,9 @@ if not df_res.empty:
           ),
           ("Source", st.column_config.TextColumn("Source")),
       )),
+  )
+else:
+  st.warning(
+      "No media records matched this exact date slice. Try widening the"
+      " calendar range in the left sidebar."
   )
